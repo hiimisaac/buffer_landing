@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buffer - Master Your Pay Period</title>
+    <meta name="description" content="The budget tracker built around your pay cycle. Organize bills into Packs, calculate savings instantly, and know exactly how long until payday.">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0B0F19', // Deepest background
+                            800: '#111827', // Card background
+                            700: '#1F2937', // Borders
+                        },
+                        brand: {
+                            400: '#60A5FA',
+                            500: '#3B82F6',
+                            600: '#2563EB',
+                            glow: '#3B82F680',
+                        },
+                        accent: {
+                            green: '#10B981',
+                            purple: '#8B5CF6',
+                        }
+                    },
+                    animation: {
+                        'blob': 'blob 7s infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'draw': 'draw 2s ease-out forwards',
+                        'gradient-x': 'gradient-x 3s ease infinite',
+                        'beam': 'beam 8s linear infinite',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        },
+                        draw: {
+                            '0%': { strokeDashoffset: '1000' },
+                            '100%': { strokeDashoffset: '0' },
+                        },
+                        'gradient-x': {
+                            '0%, 100%': {
+                                'background-size': '200% 200%',
+                                'background-position': 'left center'
+                            },
+                            '50%': {
+                                'background-size': '200% 200%',
+                                'background-position': 'right center'
+                            },
+                        },
+                        beam: {
+                            '0%': { left: '-100%' },
+                            '50%, 100%': { left: '100%' } 
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0B0F19;
+            color: #F3F4F6;
+        }
+
+        /* Modern Glassmorphism */
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden; /* For spotlight */
+        }
+
+        /* Spotlight Effect */
+        .glass-panel::before {
+            content: '';
+            position: absolute;
+            background: radial-gradient(
+                800px circle at var(--mouse-x) var(--mouse-y),
+                rgba(255, 255, 255, 0.06),
+                transparent 40%
+            );
+            z-index: 3;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+        }
+
+        .glass-panel:hover::before {
+            opacity: 1;
+        }
+
+        /* Border Beam Effect */
+        .border-beam::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #60A5FA, transparent);
+            animation: beam 4s linear infinite;
+            opacity: 0;
+            z-index: 10;
+        }
+        .glass-panel:hover.border-beam::after {
+            opacity: 1;
+        }
+
+
+        .glass-nav {
+            background: rgba(11, 15, 25, 0.8);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        /* 3D Tilt Effect Utilities */
+        .tilt-card {
+            transform-style: preserve-3d;
+            transform: perspective(1000px);
+            transition: transform 0.1s ease;
+        }
+        
+        .tilt-content {
+            transform: translateZ(20px);
+        }
+
+        /* Scroll Reveal Animation */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s ease-out;
+        }
+        .reveal.active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Phone UI Staggered Entrance */
+        .phone-ui-item {
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .reveal.active .phone-ui-item {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .reveal.active .phone-ui-item:nth-child(1) { transition-delay: 0.1s; }
+        .reveal.active .phone-ui-item:nth-child(2) { transition-delay: 0.2s; }
+        .reveal.active .phone-ui-item:nth-child(3) { transition-delay: 0.3s; }
+        .reveal.active .phone-ui-item:nth-child(4) { transition-delay: 0.4s; }
+
+
+        /* Animated Gradient Text */
+        .text-gradient {
+            background: linear-gradient(135deg, #60A5FA 0%, #A78BFA 50%, #60A5FA 100%);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: gradient-x 3s linear infinite;
+        }
+        
+        /* Hide scrollbar */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Dynamic Island */
+        .dynamic-island {
+            width: 120px;
+            height: 35px;
+            background: #000;
+            border-radius: 20px;
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20;
+        }
+        
+        /* Path Animation */
+        .path-draw {
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+        }
+        .path-draw.active {
+            animation: draw 2s ease-out forwards;
+        }
+
+        /* Magnetic Button */
+        .magnetic-btn {
+            transition: transform 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        /* Shooting Star Grid Background */
+        .grid-bg {
+            background-size: 40px 40px;
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            mask-image: linear-gradient(to bottom, transparent, black 10%, black 90%, transparent);
+        }
+        
+        .shooting-star {
+            position: absolute;
+            height: 1px;
+            width: 100px;
+            background: linear-gradient(90deg, transparent, #fff, transparent);
+            animation: shooting-star 3s linear infinite;
+            opacity: 0;
+        }
+        
+        @keyframes shooting-star {
+            0% { transform: translateX(-100%); opacity: 1; }
+            100% { transform: translateX(100vw); opacity: 0; }
+        }
+
+    </style>
+</head>
+<body class="antialiased overflow-x-hidden selection:bg-brand-500 selection:text-white">
+
+    <!-- Parallax Ambient Background Blobs -->
+    <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+        <div id="blob1" class="absolute top-0 left-1/4 w-96 h-96 bg-brand-500 rounded-full mix-blend-screen filter blur-[128px] opacity-20 animate-blob"></div>
+        <div id="blob2" class="absolute top-0 right-1/4 w-96 h-96 bg-accent-purple rounded-full mix-blend-screen filter blur-[128px] opacity-20 animate-blob" style="animation-delay: 2s"></div>
+        <div id="blob3" class="absolute bottom-0 left-1/3 w-96 h-96 bg-accent-green rounded-full mix-blend-screen filter blur-[128px] opacity-10 animate-blob" style="animation-delay: 4s"></div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 top-0 transition-all duration-300 glass-nav">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <a href="#" class="flex items-center gap-3 group">
+                <div class="relative w-10 h-10">
+                    <div class="absolute inset-0 bg-brand-500 rounded-xl blur opacity-40 group-hover:opacity-60 transition"></div>
+                    <div class="relative w-full h-full bg-gradient-to-br from-brand-500 to-brand-600 rounded-xl flex items-center justify-center text-white font-bold shadow-xl border border-white/10">B</div>
+                </div>
+                <span class="font-bold text-xl tracking-tight text-white">Buffer</span>
+            </a>
+            
+            <div class="hidden md:flex gap-8 text-sm font-medium text-slate-400">
+                <a href="#how-it-works" class="hover:text-white transition-colors duration-300">How it Works</a>
+                <a href="#features" class="hover:text-white transition-colors duration-300">Features</a>
+                <a href="#testimonials" class="hover:text-white transition-colors duration-300">Stories</a>
+            </div>
+
+            <button class="magnetic-btn bg-white hover:bg-slate-100 text-dark-900 text-sm font-bold px-6 py-3 rounded-full transition shadow-[0_0_20px_rgba(255,255,255,0.3)] hover:shadow-[0_0_30px_rgba(255,255,255,0.4)] flex items-center gap-2">
+                <span>Get Started</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="pt-40 pb-20 md:pt-48 md:pb-32 px-6 relative">
+        <div class="max-w-7xl mx-auto grid lg:grid-cols-2 gap-16 items-center">
+            
+            <!-- Hero Text -->
+            <div class="text-center lg:text-left z-10">
+                <div class="reveal active inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-brand-400 text-xs font-bold uppercase tracking-wider mb-8 backdrop-blur-sm hover:bg-white/10 transition cursor-default">
+                    <span class="relative flex h-2 w-2">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2 w-2 bg-brand-500"></span>
+                    </span>
+                    Available for iOS
+                </div>
+                
+                <h1 class="reveal active text-5xl md:text-7xl font-extrabold tracking-tight text-white mb-6 leading-[1.1]">
+                    Master your <br>
+                    <span class="text-gradient hacker-text" data-value="Pay Period.">Pay Period.</span>
+                </h1>
+                
+                <p class="reveal active text-lg md:text-xl text-slate-400 max-w-2xl mx-auto lg:mx-0 mb-10 leading-relaxed font-medium">
+                    Stop budgeting for the month. Start budgeting for the paycheck. Buffer organizes your bills into "Packs" so you always know if you're safe to spend.
+                </p>
+                
+                <div class="reveal active flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                    <button class="magnetic-btn group bg-brand-600 hover:bg-brand-500 text-white text-lg font-semibold px-8 py-4 rounded-full transition-all shadow-[0_0_40px_rgba(37,99,235,0.3)] hover:shadow-[0_0_60px_rgba(37,99,235,0.5)] flex items-center justify-center gap-3">
+                        <i data-lucide="apple" class="w-6 h-6 fill-current"></i>
+                        <span>App Store</span>
+                    </button>
+                    <button class="magnetic-btn group bg-white/5 hover:bg-white/10 text-white border border-white/10 text-lg font-semibold px-8 py-4 rounded-full transition backdrop-blur-sm flex items-center justify-center gap-3">
+                        <div class="w-6 h-6 rounded-full bg-white text-dark-900 flex items-center justify-center group-hover:scale-110 transition">
+                            <i data-lucide="play" class="w-3 h-3 fill-current ml-0.5"></i>
+                        </div>
+                        <span>Watch Demo</span>
+                    </button>
+                </div>
+
+                <div class="reveal active mt-12 flex items-center justify-center lg:justify-start gap-4 pt-8 border-t border-white/5">
+                    <div class="flex -space-x-3">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" class="w-10 h-10 rounded-full border-2 border-dark-900 bg-slate-800" alt="User">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka" class="w-10 h-10 rounded-full border-2 border-dark-900 bg-slate-800" alt="User">
+                        <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Mark" class="w-10 h-10 rounded-full border-2 border-dark-900 bg-slate-800" alt="User">
+                    </div>
+                    <div>
+                        <div class="flex text-yellow-400 gap-0.5 text-xs">
+                            <i data-lucide="star" class="w-3 h-3 fill-current"></i>
+                            <i data-lucide="star" class="w-3 h-3 fill-current"></i>
+                            <i data-lucide="star" class="w-3 h-3 fill-current"></i>
+                            <i data-lucide="star" class="w-3 h-3 fill-current"></i>
+                            <i data-lucide="star" class="w-3 h-3 fill-current"></i>
+                        </div>
+                        <p class="text-sm text-slate-400 font-medium">Loved by <span class="count-up font-bold text-white" data-target="10000">0</span>+ users</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CSS Phone Mockup with Aura -->
+            <div class="reveal active relative flex justify-center lg:justify-end perspective-1000">
+                <!-- Glowing Aura Behind Phone -->
+                <div class="absolute inset-0 bg-gradient-to-tr from-brand-600 to-accent-purple rounded-full blur-[100px] opacity-40 animate-pulse-slow"></div>
+                
+                <div class="relative w-[320px] h-[640px] bg-dark-900 rounded-[3.5rem] border-[8px] border-slate-800 shadow-2xl overflow-hidden animate-float ring-1 ring-white/10 z-10">
+                    <!-- Dynamic Island -->
+                    <div class="dynamic-island"></div>
+                    
+                    <!-- Screen Content -->
+                    <div class="w-full h-full bg-[#0F1115] pt-14 px-5 relative overflow-y-auto no-scrollbar text-white">
+                        
+                        <!-- App Header -->
+                        <div class="flex justify-between items-center mb-8 phone-ui-item">
+                            <div>
+                                <h2 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Current Pack</h2>
+                                <h3 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Oct 1-15</h3>
+                            </div>
+                            <div class="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-white backdrop-blur-md">
+                                <i data-lucide="bell" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+
+                        <!-- Confidence Card -->
+                        <div class="glass-panel p-5 rounded-3xl mb-5 relative overflow-hidden group phone-ui-item">
+                            <div class="absolute inset-0 bg-gradient-to-r from-green-500/10 to-transparent opacity-0 group-hover:opacity-100 transition duration-500"></div>
+                            
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-sm font-semibold text-slate-300">Confidence Meter</span>
+                                <div class="flex items-center gap-1.5 px-2 py-1 rounded-full bg-green-500/20 border border-green-500/20">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div>
+                                    <span class="text-[10px] font-bold text-green-400 uppercase">Strong</span>
+                                </div>
+                            </div>
+                            <!-- Meter Visual -->
+                            <div class="h-16 flex items-end justify-between gap-1 mb-2">
+                                <div class="w-full bg-white/10 rounded-t h-[30%]"></div>
+                                <div class="w-full bg-white/10 rounded-t h-[45%]"></div>
+                                <div class="w-full bg-white/10 rounded-t h-[60%]"></div>
+                                <div class="w-full bg-green-500 rounded-t h-[85%] shadow-[0_0_15px_rgba(16,185,129,0.5)]"></div>
+                                <div class="w-full bg-white/10 rounded-t h-[50%]"></div>
+                            </div>
+                            <div class="text-xs text-slate-400 text-center font-medium">
+                                You are spending slower than time passes.
+                            </div>
+                        </div>
+
+                        <!-- Main Stats -->
+                        <div class="grid grid-cols-2 gap-3 mb-8 phone-ui-item">
+                            <div class="bg-brand-600 p-5 rounded-3xl shadow-[0_10px_30px_-10px_rgba(37,99,235,0.5)] relative overflow-hidden">
+                                <div class="absolute top-0 right-0 p-4 opacity-20">
+                                    <i data-lucide="wallet" class="w-12 h-12 text-white"></i>
+                                </div>
+                                <div class="text-brand-100 text-xs font-medium mb-1 relative z-10">Safe to Spend</div>
+                                <div class="text-2xl font-bold relative z-10 flex">
+                                    $<span class="count-up" data-target="420">0</span>
+                                </div>
+                            </div>
+                            <div class="bg-white/5 border border-white/5 p-5 rounded-3xl backdrop-blur-sm">
+                                <div class="text-slate-400 text-xs font-medium mb-1">Pack Savings</div>
+                                <div class="text-2xl font-bold text-green-400 flex">
+                                    $<span class="count-up" data-target="150">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bills List -->
+                        <div class="flex justify-between items-end mb-4 phone-ui-item">
+                            <h4 class="text-sm font-bold text-white">Upcoming Bills</h4>
+                            <span class="text-xs text-brand-400 font-medium">See All</span>
+                        </div>
+                        
+                        <div class="space-y-3 phone-ui-item">
+                            <!-- Bill Item -->
+                            <div class="flex items-center justify-between bg-white/5 p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition cursor-pointer">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center text-red-400">
+                                        <i data-lucide="home" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-sm text-white">Rent</div>
+                                        <div class="text-xs text-slate-500">Due Oct 1st</div>
+                                    </div>
+                                </div>
+                                <div class="font-bold text-white">$1,200</div>
+                            </div>
+
+                            <!-- Bill Item -->
+                            <div class="flex items-center justify-between bg-white/5 p-4 rounded-2xl border border-white/5 hover:bg-white/10 transition cursor-pointer">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-10 h-10 rounded-xl bg-yellow-500/20 flex items-center justify-center text-yellow-400">
+                                        <i data-lucide="zap" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-sm text-white">Electric</div>
+                                        <div class="text-xs text-slate-500">Due Oct 12th</div>
+                                    </div>
+                                </div>
+                                <div class="font-bold text-white">$145</div>
+                            </div>
+                        </div>
+
+                        <!-- Navbar Mock -->
+                        <div class="absolute bottom-6 left-5 right-5 h-16 glass-panel rounded-full flex items-center justify-around px-2 text-slate-400 z-50">
+                            <i data-lucide="home" class="w-6 h-6 text-brand-400"></i>
+                            <i data-lucide="pie-chart" class="w-6 h-6"></i>
+                            <div class="w-12 h-12 bg-brand-600 rounded-full flex items-center justify-center text-white -mt-8 shadow-lg shadow-brand-600/50">
+                                <i data-lucide="plus" class="w-6 h-6"></i>
+                            </div>
+                            <i data-lucide="calendar" class="w-6 h-6"></i>
+                            <i data-lucide="user" class="w-6 h-6"></i>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- The Pack Philosophy -->
+    <section id="how-it-works" class="py-24 relative overflow-hidden">
+        <!-- Connecting Line Background -->
+        <div class="absolute top-1/2 left-0 w-full h-px bg-gradient-to-r from-transparent via-brand-500/50 to-transparent -z-10"></div>
+        
+        <div class="max-w-6xl mx-auto px-6">
+            <div class="text-center mb-20 reveal">
+                <span class="text-brand-400 font-bold tracking-widest text-xs uppercase mb-2 block">The Philosophy</span>
+                <h2 class="text-3xl md:text-5xl font-bold text-white mb-6">Stop Fighting the Calendar.</h2>
+                <p class="text-slate-400 text-lg max-w-2xl mx-auto">
+                    Most apps assume a monthly budget. Reality assumes a paycheck. Buffer bridges the gap.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-8 lg:gap-16">
+                <!-- Pack 1 Card -->
+                <div class="tilt-card glass-panel border-beam rounded-[2.5rem] p-10 hover:border-brand-500/50 transition duration-500 group reveal">
+                    <div class="tilt-content">
+                        <div class="flex justify-between items-start mb-8">
+                            <div class="w-16 h-16 rounded-2xl bg-brand-500/10 flex items-center justify-center text-brand-400 group-hover:bg-brand-500 group-hover:text-white transition duration-300">
+                                <i data-lucide="sunrise" class="w-8 h-8"></i>
+                            </div>
+                            <div class="text-5xl font-bold text-white/5 group-hover:text-white/10 transition">01</div>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-2">The Early Pack</h3>
+                        <div class="inline-block px-3 py-1 rounded-full bg-brand-900/50 border border-brand-500/30 text-brand-400 text-xs font-bold mb-6">Days 1 - 15</div>
+                        <p class="text-slate-400 leading-relaxed mb-6">
+                            Rent. Mortgage. Utilities. The big heavy hitters usually land here. We lock these funds away instantly so you don't accidentally spend your rent money on tacos.
+                        </p>
+                        <div class="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                            <div class="h-full bg-brand-500 w-1/3 group-hover:w-full transition-all duration-1000"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pack 2 Card -->
+                <div class="tilt-card glass-panel border-beam rounded-[2.5rem] p-10 hover:border-accent-purple/50 transition duration-500 group reveal">
+                    <div class="tilt-content">
+                        <div class="flex justify-between items-start mb-8">
+                            <div class="w-16 h-16 rounded-2xl bg-accent-purple/10 flex items-center justify-center text-accent-purple group-hover:bg-accent-purple group-hover:text-white transition duration-300">
+                                <i data-lucide="moon" class="w-8 h-8"></i>
+                            </div>
+                            <div class="text-5xl font-bold text-white/5 group-hover:text-white/10 transition">02</div>
+                        </div>
+                        <h3 class="text-2xl font-bold text-white mb-2">The Late Pack</h3>
+                        <div class="inline-block px-3 py-1 rounded-full bg-purple-900/50 border border-purple-500/30 text-accent-purple text-xs font-bold mb-6">Days 16 - 30</div>
+                        <p class="text-slate-400 leading-relaxed mb-6">
+                            Subscriptions. Credit Cards. Savings. This is where you prepare for the future. Buffer calculates exactly how much of this check needs to be saved for next month's rent.
+                        </p>
+                        <div class="h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                            <div class="h-full bg-accent-purple w-1/3 group-hover:w-full transition-all duration-1000"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Formula -->
+            <div class="mt-16 glass-panel rounded-3xl p-8 md:p-12 reveal border-t border-white/10 relative overflow-hidden">
+                <div class="absolute inset-0 bg-gradient-to-r from-brand-500/5 to-accent-purple/5"></div>
+                
+                <div class="relative z-10 flex flex-col xl:flex-row items-center justify-between gap-8">
+                    <div>
+                        <h4 class="text-xl font-bold text-white mb-2">The Magic Formula</h4>
+                        <p class="text-slate-400 text-sm">We do the math. You keep the difference.</p>
+                    </div>
+                    
+                    <div class="flex flex-wrap justify-center items-center gap-4 text-sm font-mono">
+                        <div class="bg-dark-900 px-6 py-3 rounded-xl border border-white/10 text-slate-300">Paycheck</div>
+                        <i data-lucide="minus" class="w-5 h-5 text-slate-500"></i>
+                        <div class="bg-dark-900 px-6 py-3 rounded-xl border border-white/10 text-slate-300">Bills</div>
+                        <i data-lucide="minus" class="w-5 h-5 text-slate-500"></i>
+                        <div class="bg-dark-900 px-6 py-3 rounded-xl border border-white/10 text-slate-300">Allowance</div>
+                        <i data-lucide="arrow-right" class="w-5 h-5 text-brand-400"></i>
+                        <div class="bg-brand-500/20 px-6 py-3 rounded-xl border border-brand-500/50 text-brand-400 font-bold shadow-[0_0_20px_rgba(59,130,246,0.3)]">
+                            True Savings
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bento Grid Features -->
+    <section id="features" class="py-24 bg-dark-900 relative">
+        <div class="absolute inset-0 grid-bg opacity-30"></div>
+        <!-- Shooting Stars -->
+        <div class="shooting-star" style="top: 10%; left: 0;"></div>
+        <div class="shooting-star" style="top: 45%; left: 0; animation-delay: 2s;"></div>
+        <div class="shooting-star" style="top: 80%; left: 0; animation-delay: 4s;"></div>
+        
+        <div class="max-w-6xl mx-auto px-6 relative z-10">
+            <div class="text-center mb-16 reveal">
+                <h2 class="text-3xl md:text-5xl font-bold text-white mb-6">Financial Clarity. <br><span class="text-slate-500">Finally.</span></h2>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 grid-rows-2 gap-6 h-auto md:h-[600px]">
+                
+                <!-- Large Feature: Confidence Meter -->
+                <div class="md:col-span-2 md:row-span-2 glass-panel border-beam rounded-3xl p-8 relative overflow-hidden group hover:border-white/20 transition duration-500 reveal">
+                    <div class="absolute top-0 right-0 w-64 h-64 bg-green-500/20 blur-[80px] rounded-full -translate-y-1/2 translate-x-1/2 group-hover:bg-green-500/30 transition duration-700"></div>
+                    
+                    <div class="relative z-10 h-full flex flex-col justify-between">
+                        <div>
+                            <div class="w-12 h-12 rounded-xl bg-green-500/20 text-green-400 flex items-center justify-center mb-6">
+                                <i data-lucide="gauge" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-2xl font-bold text-white mb-3">Confidence Meter</h3>
+                            <p class="text-slate-400 max-w-sm">
+                                A simple visual indicator that tells you if you're spending too fast based on how many days are left until you get paid again.
+                            </p>
+                        </div>
+
+                        <!-- Animated Graph Mockup -->
+                        <div class="mt-8 bg-dark-900/50 rounded-2xl p-6 border border-white/5 backdrop-blur-md">
+                            <div class="flex justify-between text-xs font-bold text-slate-500 uppercase mb-4">
+                                <span>Day 1</span>
+                                <span>Day 7</span>
+                                <span>Day 14</span>
+                            </div>
+                            <div class="relative h-32 w-full">
+                                <!-- Ideal Line -->
+                                <svg class="absolute inset-0 w-full h-full overflow-visible" preserveAspectRatio="none">
+                                    <path d="M0,10 L100,50 L200,80 L300,100" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></path>
+                                    <!-- Actual Spending Line -->
+                                    <path class="path-draw" d="M0,10 C50,10 80,40 150,45 C220,50 250,90 300,95" fill="none" stroke="#10B981" stroke-width="3" vector-effect="non-scaling-stroke" filter="drop-shadow(0 0 4px rgba(16,185,129,0.5))">
+                                    </path>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Small Feature: Countdown -->
+                <div class="glass-panel border-beam rounded-3xl p-8 flex flex-col justify-center items-center text-center relative overflow-hidden group hover:border-brand-500/50 transition reveal">
+                    <div class="absolute inset-0 bg-gradient-to-b from-transparent to-brand-900/50 opacity-0 group-hover:opacity-100 transition"></div>
+                    <i data-lucide="hourglass" class="w-8 h-8 text-brand-400 mb-4 group-hover:scale-110 transition"></i>
+                    <div class="text-4xl font-bold text-white mb-1 group-hover:text-brand-200 transition"><span class="count-up" data-target="4">0</span> Days</div>
+                    <span class="text-sm text-slate-500 font-medium uppercase tracking-wider">Until Payday</span>
+                </div>
+
+                <!-- Small Feature: Allowance -->
+                <div class="glass-panel border-beam rounded-3xl p-8 flex flex-col justify-between relative overflow-hidden group hover:border-orange-500/50 transition reveal">
+                     <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-orange-500/20 blur-[50px] rounded-full group-hover:bg-orange-500/30 transition"></div>
+                    
+                    <div class="w-10 h-10 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center mb-4">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-white mb-2">Spendable Allowance</h3>
+                        <p class="text-slate-400 text-sm">Safe-to-spend money, separated from bills.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonial / Social Proof -->
+    <section id="testimonials" class="py-24 relative">
+        <div class="max-w-4xl mx-auto px-6 text-center reveal">
+            <div class="inline-flex items-center justify-center p-1 rounded-full bg-white/5 border border-white/10 mb-8 backdrop-blur-sm">
+                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Jessica" class="w-12 h-12 rounded-full border-2 border-dark-900" alt="User">
+                <div class="px-4 text-left">
+                    <div class="text-white font-bold text-sm">Jessica K.</div>
+                    <div class="text-brand-400 text-xs">Verified User</div>
+                </div>
+            </div>
+            
+            <h3 class="text-3xl md:text-5xl font-bold text-white mb-8 leading-tight">
+                "I finally stopped checking my bank account in panic before every purchase."
+            </h3>
+            
+            <div class="flex justify-center gap-1 text-yellow-400">
+                <i data-lucide="star" class="w-6 h-6 fill-current"></i>
+                <i data-lucide="star" class="w-6 h-6 fill-current"></i>
+                <i data-lucide="star" class="w-6 h-6 fill-current"></i>
+                <i data-lucide="star" class="w-6 h-6 fill-current"></i>
+                <i data-lucide="star" class="w-6 h-6 fill-current"></i>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-24 px-6 relative">
+        <div class="max-w-5xl mx-auto relative group">
+            <div class="absolute -inset-1 bg-gradient-to-r from-brand-500 to-accent-purple rounded-[2.5rem] blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
+            
+            <div class="relative bg-dark-800 rounded-[2.5rem] p-12 md:p-20 text-center border border-white/10 overflow-hidden">
+                <!-- Background Grid -->
+                <div class="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:40px_40px] opacity-20"></div>
+                
+                <div class="relative z-10">
+                    <h2 class="text-4xl md:text-6xl font-bold text-white mb-8 tracking-tight">Ready to master your money?</h2>
+                    <p class="text-slate-400 text-lg mb-12 max-w-xl mx-auto">Join the waitlist or download the beta today. Financial clarity is just one tap away.</p>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                        <button class="magnetic-btn bg-brand-600 hover:bg-brand-500 text-white text-lg font-bold px-10 py-4 rounded-full transition shadow-[0_0_30px_rgba(37,99,235,0.4)] flex items-center justify-center gap-2 transform hover:scale-105">
+                            <i data-lucide="apple" class="w-5 h-5 fill-current"></i>
+                            Download for iOS
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/5 bg-dark-900 pt-16 pb-8">
+        <div class="max-w-6xl mx-auto px-6">
+            <div class="grid md:grid-cols-4 gap-12 mb-12">
+                <div class="md:col-span-2">
+                    <div class="flex items-center gap-3 mb-6">
+                         <div class="w-8 h-8 bg-gradient-to-br from-brand-500 to-brand-600 rounded-lg flex items-center justify-center text-white font-bold shadow-lg">B</div>
+                        <span class="font-bold text-xl text-white">Buffer</span>
+                    </div>
+                    <p class="text-slate-500 text-sm max-w-xs leading-relaxed">
+                        The financial tool designed for the modern pay cycle. Built for those who live life one paycheck at a time.
+                    </p>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white mb-4">Product</h4>
+                    <ul class="space-y-3 text-sm text-slate-500">
+                        <li><a href="#" class="hover:text-brand-400 transition">Features</a></li>
+                        <li><a href="#" class="hover:text-brand-400 transition">Security</a></li>
+                        <li><a href="#" class="hover:text-brand-400 transition">Download</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white mb-4">Legal</h4>
+                    <ul class="space-y-3 text-sm text-slate-500">
+                        <li><a href="#" class="hover:text-brand-400 transition">Privacy</a></li>
+                        <li><a href="#" class="hover:text-brand-400 transition">Terms</a></li>
+                        <li><a href="#" class="hover:text-brand-400 transition">Contact</a></li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="border-t border-white/5 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="text-slate-600 text-sm">
+                    &copy; 2025 Buffer App. All rights reserved.
+                </div>
+                <div class="flex gap-6">
+                    <a href="#" class="text-slate-500 hover:text-white transition"><i data-lucide="twitter" class="w-5 h-5"></i></a>
+                    <a href="#" class="text-slate-500 hover:text-white transition"><i data-lucide="instagram" class="w-5 h-5"></i></a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Interactive Scripts -->
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // --- 3D Tilt Effect ---
+        document.querySelectorAll('.tilt-card').forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                const rotateX = (centerY - y) / 20;
+                const rotateY = (x - centerX) / 20;
+                
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+            });
+            
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'perspective(1000px) rotateX(0) rotateY(0)';
+            });
+        });
+
+        // --- Spotlight Effect ---
+        document.querySelectorAll('.glass-panel').forEach(panel => {
+            panel.addEventListener('mousemove', e => {
+                const rect = panel.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                panel.style.setProperty('--mouse-x', `${x}px`);
+                panel.style.setProperty('--mouse-y', `${y}px`);
+            });
+        });
+
+        // --- Magnetic Buttons ---
+        document.querySelectorAll('.magnetic-btn').forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                btn.style.transform = `translate(${x * 0.2}px, ${y * 0.2}px)`;
+            });
+            
+            btn.addEventListener('mouseleave', () => {
+                btn.style.transform = 'translate(0, 0)';
+            });
+        });
+
+        // --- Parallax Blobs ---
+        window.addEventListener('scroll', () => {
+            const scrollY = window.scrollY;
+            document.getElementById('blob1').style.transform = `translate(0, ${scrollY * 0.2}px)`;
+            document.getElementById('blob2').style.transform = `translate(0, ${scrollY * -0.1}px)`;
+            document.getElementById('blob3').style.transform = `translate(0, ${scrollY * 0.15}px)`;
+        });
+
+        // --- Hacker Text Scramble Effect ---
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const hackerText = document.querySelector(".hacker-text");
+
+        const scrambleEffect = () => {
+            let iteration = 0;
+            const originalText = hackerText.dataset.value; 
+            
+            clearInterval(hackerText.interval);
+            
+            hackerText.interval = setInterval(() => {
+                hackerText.innerText = originalText
+                .split("")
+                .map((letter, index) => {
+                    if(index < iteration) {
+                        return originalText[index];
+                    }
+                    return letters[Math.floor(Math.random() * 26)]
+                })
+                .join("");
+                
+                if(iteration >= originalText.length){ 
+                    clearInterval(hackerText.interval);
+                }
+                
+                iteration += 1 / 3;
+            }, 30);
+        }
+        // Run on load
+        setTimeout(scrambleEffect, 500);
+
+
+        // --- Intersection Observer for Reveals, Counters & Drawings ---
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: "0px"
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    
+                    // Reveal Animation
+                    if (entry.target.classList.contains('reveal')) {
+                        entry.target.classList.add('active');
+                    }
+                    
+                    // Drawing Animation
+                    if (entry.target.classList.contains('glass-panel')) {
+                       const path = entry.target.querySelector('.path-draw');
+                       if(path) path.classList.add('active');
+                    }
+
+                    // Number Counter
+                    if (entry.target.querySelector('.count-up')) {
+                        const counters = entry.target.querySelectorAll('.count-up');
+                        counters.forEach(counter => {
+                            const target = +counter.getAttribute('data-target');
+                            const duration = 2000; // ms
+                            const increment = target / (duration / 16); // 60fps
+                            
+                            let current = 0;
+                            const updateCounter = () => {
+                                current += increment;
+                                if (current < target) {
+                                    counter.innerText = Math.ceil(current).toLocaleString();
+                                    requestAnimationFrame(updateCounter);
+                                } else {
+                                    counter.innerText = target.toLocaleString();
+                                }
+                            };
+                            updateCounter();
+                            counter.classList.remove('count-up'); // Prevent re-running
+                        });
+                    }
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.reveal, .glass-panel').forEach(el => observer.observe(el));
+    </script>
+</body>
+</html>
